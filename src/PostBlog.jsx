@@ -1,7 +1,5 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import "./PostBlog.css";
-
-const PASSWORD = "jibonasdf"; // Fixed password
 
 const PostBlog = () => {
   const [form, setForm] = useState({
@@ -20,6 +18,24 @@ const PostBlog = () => {
   const [authorized, setAuthorized] = useState(false);
   const [passwordError, setPasswordError] = useState("");
 
+  // Get environment variables (Vite uses import.meta.env)
+  // const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+  const PASSWORD = import.meta.env.VITE_PASSWORD || "jibonasdf";
+
+    const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+
+    // Add this to see what URL is being used
+    console.log("API_URL:", API_URL);
+    console.log("VITE_API_URL from env:", import.meta.env.VITE_API_URL);
+
+  // Check if already authorized (from sessionStorage)
+  useEffect(() => {
+    const isAuth = sessionStorage.getItem("blogAuthorized");
+    if (isAuth === "true") {
+      setAuthorized(true);
+    }
+  }, []);
+
   // Handle form input change
   const handleChange = (e) => {
     setForm({ ...form, [e.target.name]: e.target.value });
@@ -32,7 +48,7 @@ const PostBlog = () => {
     setMessage("");
 
     try {
-      const res = await fetch("http://localhost:5000/postblogs", {
+      const res = await fetch(`${API_URL}/postblogs`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(form),
@@ -40,7 +56,7 @@ const PostBlog = () => {
       const data = await res.json();
 
       if (data.success) {
-        setMessage("Blog posted successfully!");
+        setMessage("✅ Blog posted successfully!");
         setForm({
           title: "",
           slug: "",
@@ -52,10 +68,12 @@ const PostBlog = () => {
           authorImage: "",
         });
       } else {
-        setMessage("Failed to post blog: " + data.message);
+        setMessage(
+          "❌ Failed to post blog: " + (data.message || "Unknown error")
+        );
       }
     } catch (err) {
-      setMessage("Error: " + err.message);
+      setMessage("⚠️ Error: " + err.message);
     } finally {
       setLoading(false);
     }
@@ -66,52 +84,41 @@ const PostBlog = () => {
     e.preventDefault();
     if (password === PASSWORD) {
       setAuthorized(true);
+      sessionStorage.setItem("blogAuthorized", "true");
       setPasswordError("");
+      setPassword("");
     } else {
       setPasswordError("Wrong password! Try again 😅");
+      setPassword("");
     }
+  };
+
+  // Handle logout
+  const handleLogout = () => {
+    setAuthorized(false);
+    sessionStorage.removeItem("blogAuthorized");
   };
 
   // If not authorized, show password input
   if (!authorized) {
     return (
       <div className="container">
-        <h1>Kire Password koi Thakle de Nahoy vag 😎</h1>
-        {passwordError && <div className="message">{passwordError}</div>}
-        <form
-          onSubmit={handlePasswordSubmit}
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            gap: "15px",
-            marginTop: "20px",
-          }}
-        >
+        <h1>🔐 Admin Access Required</h1>
+        <p className="password-subtitle">Enter password to post blogs</p>
+        {passwordError && (
+          <div className="message error-message">{passwordError}</div>
+        )}
+        <form onSubmit={handlePasswordSubmit} className="password-form">
           <input
             type="password"
             placeholder="Enter password..."
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required
-            style={{
-              padding: "12px",
-              fontSize: "16px",
-              borderRadius: "8px",
-              border: "1px solid #ccc",
-            }}
+            autoFocus
+            className="password-input"
           />
-          <button
-            type="submit"
-            style={{
-              padding: "12px",
-              fontSize: "16px",
-              backgroundColor: "#007bff",
-              color: "#fff",
-              border: "none",
-              borderRadius: "8px",
-              cursor: "pointer",
-            }}
-          >
+          <button type="submit" className="password-submit-btn">
             Submit
           </button>
         </form>
@@ -122,96 +129,125 @@ const PostBlog = () => {
   // If authorized, show blog posting form
   return (
     <div className="container">
-      <h1>Post a New Blog</h1>
-      {message && <div className="message">{message}</div>}
-      <form onSubmit={handleSubmit}>
-        <div className="form-group">
-          <label>Title</label>
-          <input
-            type="text"
-            name="title"
-            value={form.title}
-            onChange={handleChange}
-            required
-          />
-        </div>
+      <div className="header-row">
+        <h1>📝 Post a New Blog</h1>
+        <button onClick={handleLogout} className="logout-btn">
+          🔓 Logout
+        </button>
+      </div>
 
-        <div className="form-group">
-          <label>Slug</label>
-          <input
-            type="text"
-            name="slug"
-            value={form.slug}
-            onChange={handleChange}
-            required
-          />
+      {message && (
+        <div
+          className={`message ${
+            message.includes("✅") ? "success-message" : "error-message"
+          }`}
+        >
+          {message}
+        </div>
+      )}
+
+      <form onSubmit={handleSubmit} className="blog-form">
+        <div className="form-row">
+          <div className="form-group">
+            <label>📌 Title *</label>
+            <input
+              type="text"
+              name="title"
+              value={form.title}
+              onChange={handleChange}
+              required
+              placeholder="Blog title"
+            />
+          </div>
+
+          <div className="form-group">
+            <label>🔗 Slug *</label>
+            <input
+              type="text"
+              name="slug"
+              value={form.slug}
+              onChange={handleChange}
+              required
+              placeholder="blog-post-url"
+            />
+          </div>
         </div>
 
         <div className="form-group full-width">
-          <label>Excerpt</label>
+          <label>📄 Excerpt *</label>
           <input
             type="text"
             name="excerpt"
             value={form.excerpt}
             onChange={handleChange}
             required
+            placeholder="Short description of the blog"
           />
         </div>
 
-        <div className="form-group">
-          <label>Cover Image URL</label>
-          <input
-            type="text"
-            name="coverImage"
-            value={form.coverImage}
-            onChange={handleChange}
-            required
-          />
-        </div>
+        <div className="form-row">
+          <div className="form-group">
+            <label>🖼️ Cover Image URL *</label>
+            <input
+              type="text"
+              name="coverImage"
+              value={form.coverImage}
+              onChange={handleChange}
+              required
+              placeholder="https://example.com/image.jpg"
+            />
+          </div>
 
-        <div className="form-group">
-          <label>Date</label>
-          <input
-            type="date"
-            name="date"
-            value={form.date}
-            onChange={handleChange}
-            required
-          />
+          <div className="form-group">
+            <label>📅 Date *</label>
+            <input
+              type="date"
+              name="date"
+              value={form.date}
+              onChange={handleChange}
+              required
+            />
+          </div>
         </div>
 
         <div className="form-group full-width">
-          <label>Content (HTML allowed)</label>
+          <label>📝 Content (HTML allowed) *</label>
           <textarea
             name="content"
             value={form.content}
             onChange={handleChange}
-            rows="6"
+            rows="8"
+            required
+            placeholder="Write your blog content here..."
           />
         </div>
 
-        <div className="form-group">
-          <label>Author Name</label>
-          <input
-            type="text"
-            name="author"
-            value={form.author}
-            onChange={handleChange}
-          />
+        <div className="form-row">
+          <div className="form-group">
+            <label>👤 Author Name</label>
+            <input
+              type="text"
+              name="author"
+              value={form.author}
+              onChange={handleChange}
+              placeholder="Author name"
+            />
+          </div>
+
+          <div className="form-group">
+            <label>🖼️ Author Image URL</label>
+            <input
+              type="text"
+              name="authorImage"
+              value={form.authorImage}
+              onChange={handleChange}
+              placeholder="https://example.com/author.jpg"
+            />
+          </div>
         </div>
 
-        <div className="form-group">
-          <label>Author Image URL</label>
-          <input
-            type="text"
-            name="authorImage"
-            value={form.authorImage}
-            onChange={handleChange}
-          />
-        </div>
-
-        <button type="submit" disabled={loading}>
-          {loading ? "Posting..." : "Post Blog"}
+        <button type="submit" disabled={loading} className="submit-btn">
+          {loading ? "⏳ Posting..." : "🚀 Publish Blog"}
         </button>
       </form>
     </div>
